@@ -40,6 +40,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #cores button{width:46px;height:46px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px #0002}
 #cores button[aria-pressed=true]{box-shadow:0 0 0 4px var(--ink)}
 .go{background:var(--sol);border-radius:12px;width:100%;font-size:22px;min-height:56px}
+.go.alt{background:#dff1f3;font-size:18px;min-height:48px;margin-top:8px}
+#busca{position:absolute;left:12px;top:78px;width:min(300px,calc(100vw - 90px));height:44px;border:0;border-radius:10px;padding:0 14px;font:inherit;font-size:16px;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}
 #card .note{font-size:13px;margin:12px 0 0;color:#40636a}a{color:inherit}
 #map{background:#2a8fa3;color:#fff}
 #big{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -69,9 +71,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
  <div id="card"><p>As ruas são as de verdade: da Barra do Saí ao porto, com os nomes e o traçado reais. Faça corridas de táxi e visite 10 lugares da cidade.</p>
  <div id="cores" role="group" aria-label="Cor do carro"></div>
  <button class="go" id="go">Dirigir</button>
- <p class="note">Teclado: setas ou WASD, espaço para o freio de mão, C para câmera, M para mapa. No celular, use os botões da tela. Mapa: <a href="https://www.openstreetmap.org/copyright">© colaboradores do OpenStreetMap</a>. A maioria das casas é ilustrativa.</p></div></section>
+ <button class="go alt" id="casa">Sair da minha casa</button>
+ <p class="note">Teclado: setas ou WASD, espaço para o freio de mão, C para câmera, M para mapa. No celular, use os botões da tela. Mapa: <a href="https://www.openstreetmap.org/copyright">© colaboradores do OpenStreetMap</a>. A maioria das casas é ilustrativa. Sua localização fica só neste aparelho.</p></div></section>
 <section id="map" class="sheet" hidden><canvas id="big"></canvas>
- <header><h2>Mapa de Itapoá<small>Toque em uma rua para ir até lá</small></h2><button id="closeMap">Voltar</button></header>
+ <header><h2 id="mh">Mapa de Itapoá<small>Toque em uma rua para ir até lá</small></h2><button id="closeMap">Voltar</button></header>
+ <input id="busca" list="ruas" placeholder="Buscar rua" aria-label="Buscar rua" autocomplete="off"><datalist id="ruas"></datalist>
  <div id="zoom"><button id="zi" aria-label="Aproximar">+</button><button id="zo" aria-label="Afastar">−</button></div>
  <div id="cred">© OpenStreetMap</div><div id="list"></div></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -367,7 +371,7 @@ let msgT=0;function say(t,s=2.4){txt('#msg',t);$('#msg').style.opacity=1;msgT=s}
 
 /* ---------- Controles ---------- */
 const K={l:0,r:0,g:0,b:0,h:0},KEY={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'g',KeyW:'g',ArrowDown:'b',KeyS:'b',Space:'h'};let playing=false,paused=false,camMode=0,camH=0;
-addEventListener('keydown',e=>{if(!playing)return;const k=KEY[e.code];if(k&&!paused){K[k]=1;e.preventDefault()}if(e.repeat)return;if(e.code=='KeyC')camMode=(camMode+1)%3;if(e.code=='KeyM')map(!paused);if(e.code=='Escape'&&paused)map(false)});
+addEventListener('keydown',e=>{if(!playing||e.target.tagName=='INPUT')return;const k=KEY[e.code];if(k&&!paused){K[k]=1;e.preventDefault()}if(e.repeat)return;if(e.code=='KeyC')camMode=(camMode+1)%3;if(e.code=='KeyM')map(!paused);if(e.code=='Escape'&&paused)map(false)});
 addEventListener('keyup',e=>{const k=KEY[e.code];if(k)K[k]=0});const clear=()=>{for(const k in K)K[k]=0;document.querySelectorAll('.pad .on').forEach(b=>b.classList.remove('on'))};addEventListener('blur',clear);
 document.querySelectorAll('.pad button').forEach(b=>{const s=v=>e=>{e.preventDefault();K[b.dataset.k]=v;b.classList.toggle('on',!!v)};b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId)}catch{}s(1)(e)});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,s(0))});addEventListener('contextmenu',e=>e.preventDefault());
 const touch=()=>{$('#pads').hidden=false;document.body.classList.add('touch')};if(coarse)touch();else addEventListener('touchstart',touch,{once:true});
@@ -388,11 +392,25 @@ function drawMap(){const q=min(2,devicePixelRatio),W=big.clientWidth*q,H=big.cli
  x.setTransform(1,0,0,1,0,0);const sx=v=>(v-mv.x)*k+W/2,sy=v=>(v-mv.z)*k+H/2,lab=(t,X,Y,s,c)=>{x.font=`700 ${s*q}px "Baloo 2",sans-serif`;x.lineWidth=4*q;x.strokeStyle='#07343c';x.strokeText(t,X,Y);x.fillStyle=c;x.fillText(t,X,Y)};x.textBaseline='middle';
  for(const p of LUG){const X=sx(p.x),Y=sy(p.z);x.fillStyle='#fff';x.strokeStyle='#07343c';x.lineWidth=3*q;x.beginPath();x.arc(X,Y,6*q,0,TAU);x.fill();x.stroke();lab(p.n,X+10*q,Y,15,'#fff')}
  if(mv.k>.35){x.textAlign='center';const dn=new Set;for(const e of ROADS){if(!e.n||e.c>4||e.L<60)continue;const m=e.x.length>>1,a=max(0,m-1),X=sx((e.x[a]+e.x[m])/2),Y=sy((e.z[a]+e.z[m])/2);if(X<0||Y<0||X>W||Y>H||dn.has(e.n))continue;dn.add(e.n);let h=Math.atan2(e.z[m]-e.z[a],e.x[m]-e.x[a]);if(abs(h)>Math.PI/2)h+=Math.PI;x.save();x.translate(X,Y);x.rotate(h);lab(e.n,0,0,12,'#fff');x.restore()}x.textAlign='start'}
+ if(home){const X=sx(home.x),Y=sy(home.z);x.fillStyle='#b8321f';x.strokeStyle='#fff';x.lineWidth=2.5*q;x.beginPath();x.moveTo(X,Y-13*q);x.lineTo(X+12*q,Y-2*q);x.lineTo(X+8*q,Y-2*q);x.lineTo(X+8*q,Y+9*q);x.lineTo(X-8*q,Y+9*q);x.lineTo(X-8*q,Y-2*q);x.lineTo(X-12*q,Y-2*q);x.closePath();x.stroke();x.fill();lab('Minha casa',X+15*q,Y,15,'#fff')}
  x.save();x.translate(sx(P.x),sy(P.z));x.rotate(-P.h);x.fillStyle='#ff2d55';x.strokeStyle='#fff';x.lineWidth=3*q;x.beginPath();x.moveTo(0,14*q);x.lineTo(9*q,-9*q);x.lineTo(0,-4*q);x.lineTo(-9*q,-9*q);x.closePath();x.stroke();x.fill();x.restore()}
-function map(on){paused=on;clear();$('#map').hidden=!on;if(!on)return;mv.x=P.x;mv.z=P.z;mv.k=.09;$('#list').innerHTML=LUG.map((p,i)=>`<button data-i="${i}">${p.n}<small>${seen.includes(i)?'Visitado':p.d}</small></button>`).join('');$('#list').querySelectorAll('button').forEach(b=>b.onclick=()=>{goPlace(LUG[b.dataset.i]);map(false)});drawMap()}
+/* casa: guardada só neste aparelho */
+let home=null,pick2=false,homeG=null;try{const c=JSON.parse(localStorage.getItem('itapoa-casa'));if(c&&Number.isFinite(c.x)&&Number.isFinite(c.z)&&hypot(c.x,c.z)<19800)home={x:c.x,z:c.z}}catch{}
+function homeSign(){if(homeG){drop({m:homeG});homeG=null}if(!home)return;const n=near(home.x,home.z,e=>e.c<6,12);if(!n)return;const g=new G,m=new T.Group,c=cos(n.h),s=sin(n.h),o=n.e.w/2+2.6;for(const q of[-1.5,1.5])g.box(q,0,0,.1,2.3,.1,'#8d9296',0);m.add(g.mesh());for(const[z,a]of[[.06,0],[-.06,Math.PI]])placa(g,m,'Minha casa',0,2,z,a,3.6,'#b8321f');m.position.set(n.x-c*o+s*12,0,n.z+s*o+c*12);m.rotation.y=n.h;scene.add(m);homeG=m}
+function goHome(){if(!road(home.x,home.z))return;const n=near(P.x,P.z);map(false);say('Saindo de casa'+(n&&n.e.n?': '+n.e.n:''),3.5)}
+function setHome(x,z){const n=near(x,z,e=>e.c<6,12);if(!n)return false;home={x:n.x,z:n.z};try{localStorage.setItem('itapoa-casa',JSON.stringify(home))}catch{}homeSign();goHome();return true}
+function choose(t,x,z){map(true);pick2=true;head('Onde fica sua casa?',t);if(x!==undefined){mv.x=x;mv.z=z}mv.k=x===undefined?.09:.5;drawMap()}
+const head=(a,b)=>{$('#mh').firstChild.textContent=a;$('#mh small').textContent=b};
+let asking=false;function locate(){if(asking)return;if(!navigator.geolocation){choose('Toque na sua rua ou busque pelo nome');return}asking=true;$('#casa').textContent='Procurando você...';const end=()=>{asking=false;$('#casa').textContent='Sair da minha casa';if(!playing)begin()};
+ navigator.geolocation.getCurrentPosition(p=>{end();const[x,z]=geo(p.coords.latitude,p.coords.longitude),d=hypot(x,z);if(d>19800){choose(`Você está a ${Math.round(d/1000)} km do Centro. Toque na rua da casa`);return}if(p.coords.accuracy>120||!near(x,z,e=>e.c<6,3)){choose('O GPS está impreciso. Toque na sua rua',x,z);return}setHome(x,z)},()=>{end();choose('Sem acesso ao GPS. Toque na sua rua')},{enableHighAccuracy:true,timeout:12000,maximumAge:60000})}
+$('#casa').onclick=()=>{if(home){begin();goHome()}else locate()};
+const RUAS=new Map;for(const e of ROADS)if(e.n&&hypot(e.x[0],e.z[0])<19800){const o=RUAS.get(e.n);if(!o||hypot(e.x[0],e.z[0])<o[2])RUAS.set(e.n,[e.x[e.x.length>>1],e.z[e.x.length>>1],hypot(e.x[0],e.z[0])])}
+$('#ruas').append(...[...RUAS.keys()].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>{const o=document.createElement('option');o.value=n;return o}));
+const nrm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();$('#busca').addEventListener('change',e=>{const v=nrm(e.target.value);if(!v)return;const k=[...RUAS.keys()],n=k.find(q=>nrm(q)==v)||k.find(q=>nrm(q).includes(v));if(!n){head($('#mh').firstChild.textContent,'Não achei essa rua');return}e.target.value=n;e.target.blur();mv.x=RUAS.get(n)[0];mv.z=RUAS.get(n)[1];mv.k=.7;head(pick2?'Onde fica sua casa?':'Mapa de Itapoá',pick2?'Toque no ponto da sua casa':'Toque na rua para ir até lá');drawMap()});
+function map(on){paused=on;clear();pick2=false;$('#map').hidden=!on;if(!on){$('#busca').blur();return}head('Mapa de Itapoá','Toque em uma rua para ir até lá');$('#busca').value='';mv.x=P.x;mv.z=P.z;mv.k=.09;$('#list').innerHTML=(home?'<button data-h="1">Minha casa<small>Ir para lá</small></button><button data-h="2">Mudar casa<small>GPS ou mapa</small></button>':'<button data-h="2">Minha casa<small>GPS ou mapa</small></button>')+LUG.map((p,i)=>`<button data-i="${i}">${p.n}<small>${seen.includes(i)?'Visitado':p.d}</small></button>`).join('');$('#list').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.h==1)goHome();else if(b.dataset.h)locate();else{goPlace(LUG[b.dataset.i]);map(false)}});drawMap()}
 const zoom=(f,cx=big.clientWidth/2,cy=big.clientHeight/2)=>{const k=clamp(mv.k*f,.014,1.6),X=mv.x+(cx-big.clientWidth/2)/mv.k,Z=mv.z+(cy-big.clientHeight/2)/mv.k;mv.x=X-(cx-big.clientWidth/2)/k;mv.z=Z-(cy-big.clientHeight/2)/k;mv.k=k;drawMap()};$('#zi').onclick=()=>zoom(1.7);$('#zo').onclick=()=>zoom(1/1.7);big.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.25:.8,e.offsetX,e.offsetY)},{passive:false});
 const ptr=new Map;let moved=0;big.addEventListener('pointerdown',e=>{try{big.setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,[e.offsetX,e.offsetY]);if(ptr.size==1)moved=0;else moved=99});big.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;const n=[e.offsetX,e.offsetY];if(ptr.size==1){moved+=hypot(n[0]-o[0],n[1]-o[1]);mv.x-=(n[0]-o[0])/mv.k;mv.z-=(n[1]-o[1])/mv.k;ptr.set(e.pointerId,n);drawMap()}else{const b=[...ptr].find(q=>q[0]!=e.pointerId)[1],a=hypot(o[0]-b[0],o[1]-b[1]),c=hypot(n[0]-b[0],n[1]-b[1]);ptr.set(e.pointerId,n);if(a>5)zoom(c/a,(n[0]+b[0])/2,(n[1]+b[1])/2)}});
-const pu=e=>{if(!ptr.delete(e.pointerId)||e.type!='pointerup'||ptr.size||moved>8)return;const x=mv.x+(e.offsetX-big.clientWidth/2)/mv.k,z=mv.z+(e.offsetY-big.clientHeight/2)/mv.k;if(hypot(x,z)<19800&&road(x,z))map(false)};big.addEventListener('pointerup',pu);big.addEventListener('pointercancel',pu);
+const pu=e=>{if(!ptr.delete(e.pointerId)||e.type!='pointerup'||ptr.size||moved>8)return;const x=mv.x+(e.offsetX-big.clientWidth/2)/mv.k,z=mv.z+(e.offsetY-big.clientHeight/2)/mv.k;if(hypot(x,z)>=19800)return;if(pick2)setHome(x,z);else if(road(x,z))map(false)};big.addEventListener('pointerup',pu);big.addEventListener('pointercancel',pu);
 const mc=$('#mini').getContext('2d'),mt=new Map;
 function miniT(i,j){const k=ck(i,j);let t=mt.get(k);if(t)return t;const M=mask(i,j),l=new Path2D,s=new Path2D,a=new Path2D,b=new Path2D;if(M=='1')l.rect(i*S-1,j*S-1,S+2,S+2);else if(M=='2')(D.tiles[i+','+j]||[]).forEach((ps,h)=>{for(const p of ps)for(const f of p){let x=0,z=0;for(let q=0;q<f.length;q+=h?3:2){x+=f[q];z+=f[q+1];(h?s:l)[q?'lineTo':'moveTo'](i*S+x/4,j*S+z/4)}(h?s:l).closePath()}});for(const[e,n]of tseg.get(k)||[]){const p=e.c<3?a:b;p.moveTo(e.x[n],e.z[n]);p.lineTo(e.x[n+1],e.z[n+1])}t={l,s,a,b};mt.set(k,t);if(mt.size>200)mt.delete(mt.keys().next().value);return t}
 function mini(){const x=mc,W=272,k=W/520;x.setTransform(1,0,0,1,0,0);x.fillStyle='#3aa0b4';x.fillRect(0,0,W,W);x.translate(W/2,W*.6);x.scale(k,k);x.rotate(Math.PI+camH);x.translate(-P.x,-P.z);const L=[],ci=floor(P.x/S),cj=floor(P.z/S);for(let i=ci-2;i<=ci+2;i++)for(let j=cj-2;j<=cj+2;j++)L.push(miniT(i,j));x.fillStyle='#8fae74';for(const t of L)x.fill(t.l,'evenodd');x.fillStyle='#ecd9a8';for(const t of L)x.fill(t.s,'evenodd');x.lineCap='round';x.strokeStyle='#fff';x.lineWidth=7;for(const t of L)x.stroke(t.b);x.strokeStyle='#ffd21f';x.lineWidth=11;for(const t of L)x.stroke(t.a);
@@ -424,11 +442,10 @@ function render(dt){clock+=dt;uni.uT.value=clock%2000;me.position.set(P.x,P.y+.0
 let slow=0,tk=0;
 function loop(t){const raw=(t-t0)/1000||0,dt=min(.05,raw);t0=t;if(auto&&playing&&!paused&&raw<.5){slow+=raw;if(++tk==90){if(slow/tk>.036&&gfx>0)setGfx(gfx-1);slow=tk=0}}
  if(!paused){if(playing){for(let k=0,n=dt>.025?2:1;k<n;k++)step(dt/n);jobStep(dt);if(!(fr%3))mini();if(msgT>0&&(msgT-=dt)<=0)$('#msg').style.opacity=0}fr++;trafficStep(dt);if(fr%(gfx?2:4)==0)stream(P.x,P.z);render(dt)}requestAnimationFrame(loop)}
-function start(d){setGfx(gfx);landmarks();if(d&&Number.isFinite(d.x)&&Number.isFinite(d.z)){put(d.x,d.z,+d.h||0);setCor(clamp(d.cor|0,0,4));setTime(clamp(d.time|0,0,2));begin()}else{goPlace(LUG[0]);setTime(0)}requestAnimationFrame(loop)}
+function start(d){setGfx(gfx);landmarks();homeSign();if(d&&Number.isFinite(d.x)&&Number.isFinite(d.z)){put(d.x,d.z,+d.h||0);setCor(clamp(d.cor|0,0,4));setTime(clamp(d.time|0,0,2));begin()}else{goPlace(LUG[0]);setTime(0)}requestAnimationFrame(loop)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>playing?{x:P.x,z:P.z,h:P.h,time,cor}:{});
-window.__t={P,K,LUG,goPlace,road,setTime,setGfx:q=>{auto=false;setGfx(q)},map,R,trf,tiles,surface,build,geo,get job(){return job},get gps(){return gps},get money(){return money}};
+window.__t={P,K,LUG,goPlace,road,setTime,setGfx:q=>{auto=false;setGfx(q)},map,R,trf,tiles,surface,build,geo,get home(){return home},get job(){return job},get gps(){return gps},get money(){return money}};
 (document.fonts?Promise.race([Promise.all([document.fonts.load('800 40px "Baloo 2"'),document.fonts.load('700 40px "Baloo 2"')]),new Promise(r=>setTimeout(r,1500))]):Promise.resolve()).catch(()=>{}).then(()=>hot?.ready?hot.ready(start):start(hot?.data));
 }
 
 </script></body></html>
-
